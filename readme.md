@@ -26,6 +26,15 @@ A hand or foot that can not reach the target relaxes, drops, and holds the place
 A hand or foot placed on the other side of the body turns the body over, towards that side.
 A hand or foot under the trunk first moves out to its own side, while the trunk lifts that side, and then goes to the target.
 
+## Muscles and tendons
+
+Muscles turn joints: a hand or foot moves because the shoulder or hip, and the elbow or knee, turn.
+The knee and the elbow point to their own side, so a leg comes forward beside the body and not over it.
+The strength that bends the knee fades to zero at `tune.short`. The weight of the body can bend the knee more.
+The front tendon of the thigh crosses hip and knee: the straighter the hip, the less the knee bends.
+The back tendon of the thigh crosses hip and knee: the straighter the knee, the less the hip bends.
+The ghost of a foot stops where the leg stops: beside the trunk, and not higher than the hips.
+
 ## Eyes
 
 The camera is in the eyes, and the eyes can turn at most `tune.eyes` radians away from the face.
