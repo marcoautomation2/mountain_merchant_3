@@ -24,6 +24,7 @@ At the start he holds a sitting posture, until the first hand or foot lands.
 A placed hand or foot holds the ground until its button is pressed again. A strong pull makes it slide.
 A hand or foot that can not reach the target relaxes, drops, and holds the place where it lands.
 A hand or foot placed on the other side of the body turns the body over, towards that side.
+A hand or foot under the trunk first moves out to its own side, while the trunk lifts that side, and then goes to the target.
 
 ## Eyes
 
