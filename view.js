@@ -1,4 +1,4 @@
-import {add,sub,mul,mad,dot,cross,len,norm,lerp,flat,mix,clamp,up,forward,right,noise} from './vec.js';
+import {add,sub,mul,mad,dot,cross,len,norm,lerp,flat,mix,clamp,up,right,noise} from './vec.js';
 import {links,size,limbs as chains} from './tree.js';
 export const lensShift=0.36;
 const T=window.THREE,V=a=>new T.Vector3(a[0],a[1],a[2]);
@@ -120,9 +120,9 @@ export class View{
   rod(m,a,b){ const d=sub(b,a),l=len(d); m.visible=l>0.01; if (!m.visible){ return; } const y=norm(d),x=norm(cross(y,Math.abs(y[1])<0.95?up:[1,0,0])); m.matrix.makeBasis(V(x),V(d),V(cross(x,y))); m.matrix.setPosition(...lerp(a,b,0.5)); m.matrixWorldNeedsUpdate=true; }
   frame(b,dt){
     this.pose(b); const look=b.gaze(); let eye=b.eye;
-    if (this.third){ const side=mad(mad(mul(look,-2.6),right(b.view.yaw),0.5),up,0.25),d=len(side),n=norm(side),h=this.world.soup.ray(eye,n,d+0.2); eye=mad(eye,n,h?Math.max(0.2,h.d-0.2):d); }
-    this.camera.position.set(...eye); this.camera.up.set(0,1,0); this.camera.lookAt(...add(eye,look)); this.dome.position.copy(this.camera.position); this.sun.position.set(...mad(b.c,this.sunDir,45)); this.sun.target.position.set(...b.c);
-    b.limbs.forEach((l,i)=>{ const o=this.ghosts[i],aim=l.press!==null,k=aim?b.ghost(l):l.state==='reach'?{p:l.to,n:l.n}:null; o.g.visible=!!k; o.rod.visible=false; if (!k){ return; } const c=aim?0x8ff0c0:0xffd75e,w=sub(k.p,b.tree.joint(l.root)),g=mad(w,k.n,-dot(w,k.n)); seat(o.g,k.p,k.n,l.hand&&len(g)>0.05?g:forward(b.view.yaw)); o.solid.color.set(c); o.solid.emissive.set(c).multiplyScalar(0.45); o.veil.color.set(c); o.solid.opacity=aim?0.8:0.25; o.veil.opacity=aim?0.22:0.08; o.rod.material.color.set(c); if (aim){ this.rod(o.rod,l.at,mad(k.p,k.n,0.03)); } });
+    if (this.third){ const side=mad(mad(mul(look,-2.6),cross(b.ahead(),up),0.5),up,0.25),d=len(side),n=norm(side),h=this.world.soup.ray(eye,n,d+0.2); eye=mad(eye,n,h?Math.max(0.2,h.d-0.2):d); }
+    this.camera.position.set(...eye); this.camera.quaternion.set(b.view[1],b.view[2],b.view[3],b.view[0]); this.dome.position.copy(this.camera.position); this.sun.position.set(...mad(b.c,this.sunDir,45)); this.sun.target.position.set(...b.c);
+    b.limbs.forEach((l,i)=>{ const o=this.ghosts[i],aim=l.press!==null,k=aim?b.ghost(l):l.state==='reach'?{p:l.to,n:l.n}:null; o.g.visible=!!k; o.rod.visible=false; if (!k){ return; } const c=aim?0x8ff0c0:0xffd75e,w=sub(k.p,b.tree.joint(l.root)),g=mad(w,k.n,-dot(w,k.n)); seat(o.g,k.p,k.n,l.hand&&len(g)>0.05?g:b.ahead()); o.solid.color.set(c); o.solid.emissive.set(c).multiplyScalar(0.45); o.veil.color.set(c); o.solid.opacity=aim?0.8:0.25; o.veil.opacity=aim?0.22:0.08; o.rod.material.color.set(c); if (aim){ this.rod(o.rod,l.at,mad(k.p,k.n,0.03)); } });
     this.com.visible=this.physics; this.arrows.forEach(a=>{ a.visible=false; });
     if (this.physics){ let i=0; for (let k=0;k<b.touch.n&&i<12;k++){ const c=b.touch.list[k],w=b.warm.get(c.key); if (w&&w[0]>0.05){ const p=[c.px,c.py,c.pz]; this.rod(this.arrows[i++],p,mad(p,[c.nx,c.ny,c.nz],w[0]*0.15)); } } this.com.position.set(...b.c); }
     this.mats.forEach((m,i)=>m.forEach(x=>{ x.emissive.setRGB(0,b.limbs[i].state==='work'||b.limbs[i].state==='hold'?0.22:0,0); }));
@@ -132,7 +132,7 @@ export class View{
   }
   inset(w,h){ const s=clamp(w*0.3,150,420),t=Math.min(s*0.8,h*0.4); return {x:14,y:h-14-t,w:s,h:t}; }
   aside(b,q,full){
-    const c=this.sideCamera,s=this.side||1,along=flat(b.tree.dir(1,up)),lie=len(along)>0.4,out=mul(lie?norm(cross(along,up)):right(b.view.yaw),s),tall=1.05,wide=tall*q.w/q.h,at=mad(b.tree.joint(0),along,0.1); Object.assign(c,{left:-wide,right:wide,top:tall,bottom:-tall}); c.position.set(...mad(at,out,6)); c.up.set(0,1,0); c.lookAt(...at); c.updateProjectionMatrix();
+    const c=this.sideCamera,s=this.side||1,along=flat(b.tree.dir(1,up)),lie=len(along)>0.4,out=mul(lie?norm(cross(along,up)):cross(b.ahead(),up),s),tall=1.05,wide=tall*q.w/q.h,at=mad(b.tree.joint(0),along,0.1); Object.assign(c,{left:-wide,right:wide,top:tall,bottom:-tall}); c.position.set(...mad(at,out,6)); c.up.set(0,1,0); c.lookAt(...at); c.updateProjectionMatrix();
     const fog=this.scene.fog; this.scene.fog=null; this.r.setScissorTest(true); this.r.setViewport(q.x,q.y,q.w,q.h); this.r.setScissor(q.x,q.y,q.w,q.h); this.r.shadowMap.autoUpdate=full; const back=this.scene.background; this.scene.background=this.paper; this.dome.visible=false; this.r.render(this.scene,c); this.scene.background=back; this.dome.visible=true; this.scene.fog=fog; this.r.setScissorTest(false);
   }
   resize(w,h){ this.r.setSize(w,h,false); this.camera.aspect=w/h; this.camera.fov=w<h?92:80; this.camera.updateProjectionMatrix(); this.camera.projectionMatrix.elements[9]=-lensShift; this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert(); }
