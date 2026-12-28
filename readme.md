@@ -18,13 +18,16 @@ You need a desktop browser, a keyboard and a mouse.
 When a hand or a foot lands, the body moves until that hand or foot is in its comfortable place next to the body.
 The comfortable place of a hand is beside the shoulder.
 The comfortable place of a foot is below the hips, with the knee bent, and anywhere between narrow and wide.
-The hand grips harder than the arm pulls, so the body goes to the hand, and not the hand to the body.
+There is one movement for every limb: the hand or foot moves to a place relative to the body.
+When the hand or foot is free, the hand or foot moves. When the hand or foot is on the ground, the body moves.
 Then the muscles relax: each joint is a soft spring with a damper, and the springs pull to a star shape.
 At the start he holds a sitting posture, until the first hand or foot lands.
-A placed hand or foot holds the ground until its button is pressed again. A strong pull makes it slide.
+A placed hand holds the ground until its button is pressed again. A strong pull makes it slide.
+A placed foot holds the ground by friction only.
 A hand or foot that can not reach the target relaxes, drops, and holds the place where it lands.
 A hand or foot placed on the other side of the body turns the body over, towards that side.
-A hand or foot under the trunk first moves out to its own side, while the trunk lifts that side, and then goes to the target.
+A hand or foot swings around its shoulder or hip on its own side, and never behind the back.
+While a moving hand or foot is under the trunk, the trunk lifts that side.
 
 ## Muscles and tendons
 
