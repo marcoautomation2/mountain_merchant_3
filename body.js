@@ -1,0 +1,86 @@
+import {add,sub,mul,mad,dot,cross,len,dist,norm,lerp,clamp,limit,onPlane,up,cos,sin,atan2,asin,exp} from './vec.js';
+import {Tree,links,caps,selfPairs,limbs as chains,part,size,quat,dofs} from './tree.js';
+import {Touch} from './contact.js';
+import {System} from './system.js';
+export const names=['left hand','right hand','left foot','right foot'];
+export const tune={wide:0.42,ahead:0,slow:0.9,share:0.45,reach:160,step:300,open:1.05,over:0.8,across:0.2,swing:2,hip:24,fold:60,push:110,sweep:3,honey:0.12,arm:600,leg:900,lean:350,roll:180,grab:1200,rub:0.8,lift:0.1,time:1.4};
+const axes=[[1,0,0],[0,1,0],[0,0,1]],skin=0.002,rest={waist:[60,220],chest:[60,220],head:[15,15],upper:[5,20],fore:[1,3],hand:[1.5,1.5],thigh:[12,12],shin:[6,6],foot:[4,4]};
+const home=l=>l.hand?[l.side*tune.wide,tune.ahead]:[l.side*0.2,-0.65],fold=(l,d)=>{ const a=-links[l.mid].at[1],b=-links[l.end].at[1]; return Math.PI/2+asin(clamp((a*a+b*b-d*d)/(2*a*b),-1,1)); },bent=l=>{ const [x,y]=links[l.root].at,[u,v]=home(l); return fold(l,Math.sqrt((u-x)**2+(v-y)**2)); },pose=(l,i)=>l.name==='upper'?quat.exp(0.2,0,i===4?-tune.open:tune.open):l.name==='thigh'?quat.exp(0,0,i===10?-0.2:0.2):quat.exp(0,0,0);
+export class Body{
+  constructor(soup,p,yaw){ Object.assign(this,{soup,tree:new Tree(),touch:new Touch(),next:new Touch(),warm:new Map(),t:0}); this.sys=new System(this.tree); this.place(p,yaw); }
+  place(p,yaw){
+    const T=this.tree; T.pos=[p[0],p[1]+0.16,p[2]]; T.rel=links.map(()=>[1,0,0,0]); T.angle.fill(0.12); T.rel[0]=quat.exp(0,yaw,0); T.V.fill(0); T.W.fill(0); this.view={yaw,pitch:-0.5}; this.warm.clear();
+    this.limbs=chains.map((c,i)=>({i,hand:i<2,side:i%2?1:-1,root:c[0],mid:c[1],end:c[2],base:i<2?part.chest:part.pelvis,state:'loose',press:null,t:-9}));
+    for (const l of this.limbs){ T.rel[l.root]=l.hand?quat.exp(0.3,0,l.side*0.35):quat.exp(1.5,0,l.side*0.15); T.angle[l.mid]=l.hand?0.5:0.3; } T.place();
+    for (let k=0;k<200;k++){ this.look(this.touch,0); if (this.touch.min>0.001 && !this.sunk()){ break; } T.pos[1]+=0.005; T.place(); } this.sense();
+  }
+  sunk(){ const E=this.tree.ends; for (let i=0;i<E.length;i+=3){ if (this.soup.inside(E[i],E[i+1],E[i+2])){ return true; } } return false; }
+  get eye(){ return this.tree.at(part.head,[0,0.155,-0.116]); }
+  gaze(){ const {yaw,pitch}=this.view,c=cos(pitch); return [-sin(yaw)*c,sin(pitch),-cos(yaw)*c]; }
+  tip(l){ return this.tree.at(l.end,l.hand?[0,-size.palm,0]:[0,-size.ankle,-0.05]); }
+  rigid(l){ const [x,y,z]=links[l.end].at,[a,b,c]=l.hand?[0,-size.palm,0]:[0,-size.ankle,-0.05]; return this.tree.at(l.mid,[x+a,y+b,z+c]); }
+  sense(){ const m=this.tree.centre(); this.c=m.c; this.v=m.v; for (const l of this.limbs){ l.at=this.tip(l); } }
+  press(i){ this.limbs[i].press=this.t; }
+  cancel(i){ this.limbs[i].press=null; }
+  release(i){ const l=this.limbs[i],g=this.ghost(l); l.press=null; if (g){ Object.assign(l,{state:'reach',from:l.at,to:g.p,n:g.n,t:this.t,high:this.over(l,g),T:clamp(0.15+0.5*dist(l.at,g.p)+0.5*this.over(l,g),0.25,tune.slow),way:null}); const {way,out}=this.ask(l); if (out<-tune.across){ l.way=mul(way,-1); } } }
+  ghost(l){
+    if (l.press===null){ return null; } const hit=this.soup.ray(this.eye,this.gaze(),6),root=this.tree.joint(l.root),most=l.hand?0.95:0.92; let to=hit?hit.p:mad(this.eye,this.gaze(),3); const from=l.at,d=onPlane(sub(to,from),up),far=len(d),n=norm(d); let near=null;
+    for (let s=Math.min(far,-0.12+tune.sweep*(this.t-l.press));s>-0.3;s-=0.03){ const q=mad(from,n,s),g=this.soup.supports(q[0],q[2]).filter(h=>h.y<root[1]+0.4).at(-1); if (g){ const p=[q[0],g.y,q[2]]; const o={p,n:g.n,far:dist(p,root)}; if (o.far<most){ return o; } if (!near||o.far<near.far){ near=o; } } } return near;
+  }
+  over(l,g){
+    const E=this.tree.ends; let high=tune.lift; for (let k=1;k<10;k++){ const q=lerp(l.at,g.p,k/10); caps.forEach((c,i)=>{ if (c.link===l.end||c.link===l.mid||c.link===l.root){ return; } for (let m=0;m<=4;m++){ const e=lerp([E[i*6],E[i*6+1],E[i*6+2]],[E[i*6+3],E[i*6+4],E[i*6+5]],m/4); if ((e[0]-q[0])**2+(e[2]-q[2])**2<(c.r+0.06)**2){ high=Math.max(high,(e[1]+c.r+0.08-q[1])/sin(Math.PI*k/10)); } } }); } return Math.min(high,0.6);
+  }
+  path(l,u){ u=clamp(u,0,1); const s=u*u*(3-2*u); return mad(lerp(l.from,mad(l.to,l.n,0.01),s),up,l.high*sin(Math.PI*u)); }
+  look(touch,h){
+    const {tree:T,soup}=this,E=T.ends; touch.clear(); const fast=caps.map((c,i)=>{ const f=0.012+T.rush(i)*h*1.3; touch.world(soup,i,E,i*6,c.r,f,0); return f; });
+    for (const [a,b] of selfPairs){ touch.both(a,E,a*6,caps[a].r,b,E,b*6,caps[b].r,fast[a]+fast[b],1); }
+  }
+  step(dt){
+    this.t+=dt; for (const l of this.limbs){ const age=this.t-l.t; if (l.state==='reach' && (age>l.T*0.7&&dist(l.at,l.to)<0.05 || age>l.T+0.5)){ const h=this.touch.list.slice(0,this.touch.n).find(c=>c.kind===0&&caps[c.cap].link===l.end&&c.d<0.01); l.state=h?'work':'loose'; l.t=this.t; if (h){ l.n=[h.nx,h.ny,h.nz]; } } else if (l.state==='work' && (age>tune.time || age>0.15&&len(this.ask(l).d)<0.05)){ l.state='loose'; } }
+    let v=0; for (let i=0;i<caps.length;i++){ v=Math.max(v,this.tree.rush(i)); } const n=clamp(Math.ceil(v*dt/0.022),1,5); for (let i=0;i<n;i++){ this.advance(dt/n); }
+  }
+  ask(l){
+    const T=this.tree,p=l.state==='reach'?l.to:l.at,n=l.n,o=T.joint(l.base),d=onPlane(sub(p,o),n),[side,along]=home(l),x=T.dir(l.base,[1,0,0]),y=T.dir(l.base,up),lie=onPlane(y,n),s=len(lie)>0.3?norm(lie):norm(onPlane(mul(T.dir(l.base,[0,0,-1]),l.hand?-1:-1),n));
+    const way=l.way||mul(norm(onPlane(x,n)),l.side); return {d:mad(mad(d,way,-Math.abs(side)),s,-along),turn:mul(cross(n,way),l.way?clamp(tune.over-dot(x,way)*l.side,0,1):0),s,way,out:dot(d,way)};
+  }
+  advance(h){
+    const {tree:T,sys,warm}=this,slow=exp(-h/tune.honey); for (let i=0;i<T.V.length;i++){ T.V[i]*=slow; T.W[i]*=slow; } sys.begin(h); this.comfort(h); this.limbwork(h); const list=this.contacts(h); this.stops(h);
+    const u=sys.solve(); for (const c of list){ const r=c.row; if (sys.push[r]){ warm.set(c.key,[sys.push[r],sys.push[r+1],sys.push[r+2]]); } }
+    const home=T.save(); T.carry(u); let top=0; for (let i=0;i<caps.length;i++){ top=Math.max(top,T.rush(i)); } let k=Math.min(1,0.024/(top*h+1e-9));
+    for (let tries=0;;tries++){ T.move(u,h*k); this.look(this.next,h); if (this.next.min>1e-5){ break; } T.load(home); if (tries>5){ this.look(this.next,h); k=0; T.carry(u.fill(0)); warm.clear(); break; } k*=0.45; }
+    this.part=k; [this.touch,this.next]=[this.next,this.touch]; this.sense();
+  }
+  comfort(h){
+    const {tree:T,sys}=this,live=this.limbs.some(l=>l.state!=='loose')?1:0,see=this.gaze(),face=T.dir(part.head,[0,0,-1]),x=cross(face,see),s=len(x),turn=mul(x,s>1e-6?clamp(atan2(s,dot(face,see))*5,0,3)/s:0);
+    links.forEach((l,i)=>{
+      if (i===0){ return; } const F=rest[l.name][live]*h; if (l.hinge){ sys.J[sys.add(clamp((0.3-T.angle[i])/0.5,-1,1),-F,F,0.002)*dofs+l.dof]=1; return; }
+      const e=i===part.head?turn:quat.turn(T.world[l.parent],limit(mul(quat.log(quat.mul(pose(l,i),quat.back(T.rel[i]))),2),1)); axes.forEach((q,a)=>{ const n=T.dir(l.parent,q),free=l.name==='thigh'&&a===0,B=free?tune.hip*h:F,o=sys.add(free?0:dot(e,n),-B,B,0.002)*dofs+l.dof; sys.J[o]=n[0]; sys.J[o+1]=n[1]; sys.J[o+2]=n[2]; });
+    });
+  }
+  muscle(want,F,h){ return this.sys.add(want,-F*h,F*h,1/(F*h))*dofs; }
+  limbwork(h){
+    const {tree:T,sys}=this; for (const l of this.limbs){
+      if (l.state==='loose'){ continue; } const p=l.at,on=l.state==='work',row=(o,n,at,a,b)=>{ if (a>=0){ T.linear(sys.J,o,a,...at,...n,1); } if (b>=0){ T.linear(sys.J,o,b,...at,...n,-1); } };
+      const {d,turn,s}=this.ask(l),v=limit(mul(d,1/0.3),1),k=len(turn); for (const [i,w] of [[l.base,1],[part.chest-l.base,tune.share]]){ for (const n of [s,cross(l.n,s)]){ row(this.muscle(dot(v,n),w*(on?l.hand?tune.arm:tune.leg:tune.lean),h),n,T.joint(i),i,on?l.end:-1); } if (k>0.02){ T.angular(sys.J,this.muscle(2*k,tune.roll/2,h),i,...mul(turn,1/k),1); } }
+      const joint=(a,k)=>{ sys.J[this.muscle(clamp((a-T.angle[l.mid])*k,-k,k),l.hand?tune.fold:tune.push,h)+links[l.mid].dof]=1; }; if (on){ joint(bent(l),3); for (const n of axes){ row(sys.add(0,-tune.grab*h,tune.grab*h,0)*dofs,n,p,l.end,-1); } continue; }
+      const u=(this.t-l.t)/l.T,m=this.rigid(l),q=this.path(l,u),F=l.hand?tune.reach:tune.step,w=sub(add(limit(mul(sub(q,m),1/0.06),3),limit(mul(sub(this.path(l,u+0.02),q),1/(0.02*l.T)),2.5)),T.speed(l.base,m)); joint(fold(l,dist(T.joint(l.root),q)-(l.hand?size.palm:0)),6); for (let a=0;a<3;a++){ row(sys.add(w[a],-F*h,F*h,tune.swing/(F*h)*0.2)*dofs,axes[a],m,l.mid,l.base); }
+    }
+  }
+  contacts(h){
+    const {tree:T,sys,touch,warm}=this,out=[],seen=new Map(),soft=new Set(this.limbs.filter(l=>l.state==='reach').flatMap(l=>[l.root,l.mid,l.end])); for (const c of touch.list.slice(0,touch.n).sort((a,b)=>a.d-b.d||a.key-b.key)){ const id=c.kind*1e6+c.cap*1e3+c.other+(c.s>0.5?0.5:0)+(c.so>0.5?0.25:0),had=seen.get(id)||[]; if (had.length>4 || had.some(q=>q.nx*c.nx+q.ny*c.ny+q.nz*c.nz>0.985)){ continue; } had.push(c); seen.set(id,had); out.push(c); }
+    const list=[]; for (const c of out){
+      if (sys.full()){ break; } list.push(c); const {nx,ny,nz}=c,w=warm.get(c.key),want=c.d<skin?Math.min(0.25,(skin-c.d)/h*0.2):-(c.d-skin)/h,mu=c.kind?0.1:soft.has(caps[c.cap].link)?0.1:tune.rub,n=[nx,ny,nz],x=norm(Math.abs(ny)<0.8?cross(up,n):cross([1,0,0],n)),z=cross(n,x);
+      c.row=sys.add(want,0,1e9,0.002*clamp(c.d/skin,0,1),-1,mu,w?w[0]*0.9:0); this.pull(c.row,c,n); this.pull(sys.add(0,0,1e9,0,c.row,mu,w?w[1]*0.9:0),c,x); this.pull(sys.add(0,0,1e9,0,c.row,mu,w?w[2]*0.9:0),c,z);
+    }
+    warm.clear(); return list;
+  }
+  pull(r,c,n){ const {tree:T,sys}=this,o=r*dofs; T.linear(sys.J,o,caps[c.cap].link,c.px,c.py,c.pz,...n,1); if (c.kind){ T.linear(sys.J,o,caps[c.other].link,c.px,c.py,c.pz,...n,-1); } }
+  stops(h){
+    const {tree:T,sys}=this,stop=gap=>sys.add(gap<0?Math.min(1,-gap*4):-gap/h,0,1e9,0.01)*dofs,both=(i,p,gap,v,k)=>{ const o=stop(gap); T.angular(sys.J,o,i,...v,k); T.angular(sys.J,o,p,...v,-k); };
+    links.forEach((l,i)=>{
+      const p=l.parent; if (l.hinge){ const a=T.angle[i]-l.range[0],b=l.range[1]-T.angle[i]; if (a<0.3){ sys.J[stop(a)+l.dof]=1; } if (b<0.3){ sys.J[stop(b)+l.dof]=-1; } return; } if (!l.ball){ return; }
+      for (const c of l.cones){ const d=T.dir(i,c.of),a=T.dir(p,c.dir),x=cross(d,a),s=len(x),gap=atan2(s,dot(a,d))-c.angle; if (gap<0.3){ both(i,p,gap,mul(x,-1/(s||1)),1); } }
+      const axis=T.about(i),{w,k,low,high}=T.twist(i),fold=k>0&&k<1?mul(cross(T.dir(i,up),T.dir(p,up)),-1/0.7):[0,0,0]; if (w-low<0.3){ both(i,p,w-low,mad(axis,fold,-l.more[0]),1); } if (high-w<0.3){ both(i,p,high-w,mad(axis,fold,-l.more[1]),-1); }
+    });
+  }
+}
