@@ -4,7 +4,7 @@ for (const l of links){ for (let d=l.dof;d<l.dof+l.n;d++){ above[d]=l.line.filte
 export class System{
   constructor(tree){
     this.tree=tree; this.A=new Float64Array(nd*nd); this.b=new Float64Array(nd); this.y=new Float64Array(nd); this.u=new Float64Array(nd); this.jv=new Float64Array(nd*3); this.d=new Float64Array(nd); this.J=new Float64Array(most*nd);
-    for (const k of ['lo','hi','want','give','size','push','mu','s','x']){ this[k]=new Float64Array(most); } this.lead=new Int32Array(most); this.free=new Int32Array(most); this.G=new Float64Array(most*(most+1)/2); this.M=new Float64Array(most*(most+1)/2);
+    for (const k of ['lo','hi','want','give','size','push','mu','s','x','grip']){ this[k]=new Float64Array(most); } this.lead=new Int32Array(most); this.free=new Int32Array(most); this.G=new Float64Array(most*(most+1)/2); this.M=new Float64Array(most*(most+1)/2);
   }
   begin(h){
     const {A,b,tree,jv:JV}=this,{V,W,C,axis,from}=tree; this.h=h; this.n=0; A.fill(0); b.fill(0);
@@ -18,25 +18,29 @@ export class System{
       }
     }
   }
-  add(want,lo,hi,give=0,lead=-1,mu=0,start=0){ const i=this.n++; this.want[i]=want; this.lo[i]=lo; this.hi[i]=hi; this.give[i]=give; this.lead[i]=lead; this.mu[i]=mu; this.push[i]=start; this.J.fill(0,i*nd,i*nd+nd); return i; }
+  add(want,lo,hi,give=0,lead=-1,mu=0,start=0){ const i=this.n++; this.want[i]=want; this.lo[i]=lo; this.hi[i]=hi; this.give[i]=give; this.lead[i]=lead; this.mu[i]=mu; this.push[i]=start; this.grip[i]=0; this.J.fill(0,i*nd,i*nd+nd); return i; }
   full(){ return this.n>most-60; }
   lower(v,o){ const {A}=this; for (let i=nd-1;i>=0;i--){ let s=v[o+i]; if (s===0){ continue; } const a=i*nd,U=above[i]; s/=A[a+i]; v[o+i]=s; for (let k=0;k<U.length;k++){ v[o+U[k]]-=A[a+U[k]]*s; } } }
   factor(){
     const {A}=this,up=above;
     for (let i=nd-1;i>=0;i--){ const a=i*nd,U=up[i],d=A[a+i]=Math.sqrt(A[a+i]); for (let k=0;k<U.length;k++){ A[a+U[k]]/=d; } for (let k=0;k<U.length;k++){ const c=A[a+U[k]],o=U[k]*nd; if (c!==0){ for (let m=0;m<=k;m++){ A[o+U[m]]-=c*A[a+U[m]]; } } } }
   }
+  allow(power){
+    const {n,want,lo,hi,give}=this; let sum=0; for (let r=0;r<n;r++){ const w=Math.abs(want[r]),p=Math.min(want[r]>0?hi[r]:-lo[r],w/give[r]||0); sum+=p*(w-give[r]*p/2); }
+    const k=Math.min(1,power*this.h/sum); this.allowed=k*sum; for (let r=0;r<n;r++){ if (lo[r]<0 || want[r]>0){ want[r]*=k; } }
+  }
   solve(){
     const {A,b,J,y,u,n,size,push,give}=this; this.factor(); y.set(b); this.lower(y,0); this.rounds=0;
     for (let r=0;r<n;r++){ const o=r*nd; this.lower(J,o); for (let q=0,a=r*(r+1)/2;q<=r;q++){ let z=0; for (let i=0,e=q*nd;i<nd;i++){ z+=J[o+i]*J[e+i]; } this.G[a+q]=z; } size[r]=give[r]+this.G[r*(r+3)/2]; }
-    if (this.worth()>0){ push.fill(0,0,n); } for (let r=0;r<n;r++){ this.apply(r,push[r]); }
+    for (let r=0;r<n;r++){ this.apply(r,push[r]); }
     for (let pass=0;pass<2;pass++){ this.cones(); this.settle(); }
     for (let i=0;i<nd;i++){ let s=y[i]; const a=i*nd,U=above[i]; for (let k=0;k<U.length;k++){ s-=A[a+U[k]]*u[U[k]]; } u[i]=s/A[a+i]; }
     return u;
   }
   apply(r,q){ if (q===0){ return; } const {J,y}=this,o=r*nd; for (let i=0;i<nd;i++){ y[i]+=J[o+i]*q; } }
   need(r){ const {J,y}=this,o=r*nd; let v=this.want[r]-this.give[r]*this.push[r]; for (let i=0;i<nd;i++){ v-=J[o+i]*y[i]; } return v; }
-  worth(){ const {J,d,n,push,give}=this; let w=0; d.fill(0); for (let r=0;r<n;r++){ const p=push[r]; if (p!==0){ w+=give[r]*p*p/2-this.need(r)*p-give[r]*p*p; for (let i=0;i<nd;i++){ d[i]+=J[r*nd+i]*p; } } } for (let i=0;i<nd;i++){ w+=d[i]*d[i]/2; } return w; }
-  cones(){ const {n,lead,mu,push,lo,hi}=this; for (let r=0;r<n;r++){ if (lead[r]>=0){ const c=mu[r]*push[lead[r]],p=push[r],q=p>c?c:p<-c?-c:p; hi[r]=c; lo[r]=-c; push[r]=q; this.apply(r,q-p); } } }
+  worth(){ const {J,d,n,push,give}=this; let w=0; d.fill(0); for (let r=0;r<n;r++){ const p=push[r]; if (p!==0){ w+=give[r]*p*p/2-this.need(r)*p-give[r]*p*p; for (let i=0;i<nd;i++){ d[i]+=J[r*nd+i]*p; } } } for (let i=0;i<nd;i++){ w-=d[i]*d[i]/2; } return w; }
+  cones(){ const {n,lead,mu,push,lo,hi,grip}=this; for (let r=0;r<n;r++){ if (lead[r]>=0){ const c=mu[r]*(push[lead[r]]+grip[lead[r]]),p=push[r],q=p>c?c:p<-c?-c:p; hi[r]=c; lo[r]=-c; push[r]=q; this.apply(r,q-p); } } if (this.worth()>0){ for (let r=0;r<n;r++){ this.apply(r,-push[r]); push[r]=0; } } }
   settle(){
     const {n,push,lo,hi,size}=this; for (let it=0;it<30;it++){
       this.rounds++; let off=0; for (let r=0;r<n;r++){ if (size[r]<1e-12){ continue; } const p=push[r],q=Math.min(hi[r],Math.max(lo[r],p+this.need(r)/size[r])),s=q-p; if (s!==0){ push[r]=q; this.apply(r,s); off=Math.max(off,s*s*size[r]); } }

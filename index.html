@@ -18,7 +18,7 @@ textarea{width:100%;height:120px;font:13px monospace;background:#120e0b;color:va
 #dot{position:fixed;left:50%;top:32%;width:7px;height:7px;margin:-3.5px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px #0009;pointer-events:none}
 #pads{position:fixed;right:16px;bottom:18px;width:206px}.playing #pads{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #pads button{position:relative;overflow:hidden;background:#1d1712aa;padding:3px 6px;line-height:1.15;user-select:none;touch-action:none}#pads b{font-size:17px;display:block;white-space:nowrap}#pads span{font-size:13px}
-#pads [data-s=work]{border-color:#8ff0c0}#pads [data-s=aim]{background:#a5321fdd;border-color:#fff}#pads [data-s=reach]{border-color:#ffd75e}#pads [data-s=loose]{opacity:.72}
+#pads [data-s=work],#pads [data-s=hold]{border-color:#8ff0c0}#pads [data-s=aim]{background:#a5321fdd;border-color:#fff}#pads [data-s=reach]{border-color:#ffd75e}#pads [data-s=loose]{opacity:.72}
 #note{position:fixed;left:0;right:0;bottom:21%;text-align:center;font:400 25px "IM Fell English",Georgia,serif;text-shadow:0 1px 5px #000;pointer-events:none}
 @media(max-width:560px){#pads{bottom:26px}h1{font-size:36px}}
 #side{display:none;position:fixed;left:14px;top:14px;width:clamp(150px,30vw,420px);height:min(calc(clamp(150px,30vw,420px)*.8),40vh);box-sizing:border-box;border:1px solid rgba(20,18,14,.75);border-radius:4px;pointer-events:none;z-index:2}.playing.aside #side{display:block}
@@ -32,7 +32,8 @@ textarea{width:100%;height:120px;font:13px monospace;background:#120e0b;color:va
 <p>Only a body on the ground: sit, lie down, turn over, crawl. Hold a button, look where the hand or foot should go, release.</p>
 <button id="play">Start</button>
 <dl><dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>left foot, right foot</dd><dt><kbd>Left</kbd> <kbd>Right</kbd></dt><dd>mouse buttons: left arm, right arm</dd><dt>Mouse</dt><dd>look. The dot is the target.</dd></dl>
-<h2>The one rule</h2><p>When a hand or foot lands, the body moves until that hand or foot is in a comfortable place: a hand beside the shoulder, a foot below the hips with the knee bent. Then every muscle relaxes.</p>
+<h2>The one rule</h2><p>When a hand or foot lands, the body moves until that hand or foot is in a comfortable place: a hand beside the shoulder, a foot below the hips with the knee bent, as wide as you placed it. Then every muscle relaxes.</p>
+<p>A placed hand or foot keeps holding the ground until you press its button again. It slides when the pull is strong.</p>
 <p>So a limb placed far away pulls the body, and a limb placed close pushes the body away. Hands far behind you lay you down. A hand on the other side of the body turns you over.</p>
 <h2>Start from</h2><div id="places"></div>
 <h2>Other keys</h2><dl><dt><kbd>V</kbd></dt><dd>small side view: right side, left side, off</dd><dt><kbd>C</kbd></dt><dd>see yourself from behind</dd><dt><kbd>F</kbd></dt><dd>show the forces</dd><dt><kbd>T</kbd></dt><dd>slow motion</dd><dt><kbd>R</kbd></dt><dd>start again from the same place</dd><dt><kbd>P</kbd></dt><dd>copy the state: the body and the last twenty seconds, as a text to paste in the chat</dd><dt><kbd>Esc</kbd></dt><dd>this page</dd></dl>

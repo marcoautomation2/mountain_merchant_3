@@ -17,17 +17,21 @@ You need a desktop browser, a keyboard and a mouse.
 
 When a hand or a foot lands, the body moves until that hand or foot is in its comfortable place next to the body.
 The comfortable place of a hand is beside the shoulder.
-The comfortable place of a foot is below the hips, with the knee bent.
+The comfortable place of a foot is below the hips, with the knee bent, and anywhere between narrow and wide.
 Then the muscles relax and gravity does the rest.
+A placed hand or foot holds the ground until its button is pressed again. A strong pull makes it slide.
+A hand or foot that can not reach the target relaxes, drops, and holds the place where it lands.
 A hand or foot placed on the other side of the body turns the body over, towards that side.
 
 ## Energy
 
 - A muscle has a largest force, and the force shrinks as the muscle moves faster.
-- A placed hand or foot only brakes. It does not pull back to the place where it landed.
+- The energy that all the muscles together may add in one step has a limit: `tune.power`, in watts.
+- A placed hand or foot has more friction, and the ground may also pull it, up to a limit. It has no attachment point.
 - Every movement is damped.
-- The contact forces are the minimum of one convex function. Each round of the solver can only lower that function, so a round that stops early is still safe.
-- A step that would make two solids overlap is shortened.
+- The contact forces are the minimum of one convex function. Zero forces give zero, and each round of the solver can only lower that function. So the energy after a step is at most the energy before the step plus the muscle limit, also when the solver stops early.
+- Parts that are too close, and joints past their limit, are corrected in a separate step that changes the positions and not the speeds.
+- A step that would make two solids overlap is shortened, and the speeds are reduced by the same factor.
 
 ## Files
 

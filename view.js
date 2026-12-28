@@ -125,7 +125,7 @@ export class View{
     b.limbs.forEach((l,i)=>{ const o=this.ghosts[i],aim=l.press!==null,k=aim?b.ghost(l):l.state==='reach'?{p:l.to,n:l.n}:null; o.g.visible=!!k; o.rod.visible=false; if (!k){ return; } const c=aim?0x8ff0c0:0xffd75e,w=sub(k.p,b.tree.joint(l.root)),g=mad(w,k.n,-dot(w,k.n)); seat(o.g,k.p,k.n,l.hand&&len(g)>0.05?g:forward(b.view.yaw)); o.solid.color.set(c); o.solid.emissive.set(c).multiplyScalar(0.45); o.veil.color.set(c); o.solid.opacity=aim?0.8:0.25; o.veil.opacity=aim?0.22:0.08; o.rod.material.color.set(c); if (aim){ this.rod(o.rod,l.at,mad(k.p,k.n,0.03)); } });
     this.com.visible=this.physics; this.arrows.forEach(a=>{ a.visible=false; });
     if (this.physics){ let i=0; for (let k=0;k<b.touch.n&&i<12;k++){ const c=b.touch.list[k],w=b.warm.get(c.key); if (w&&w[0]>0.05){ const p=[c.px,c.py,c.pz]; this.rod(this.arrows[i++],p,mad(p,[c.nx,c.ny,c.nz],w[0]*0.15)); } } this.com.position.set(...b.c); }
-    this.mats.forEach((m,i)=>m.forEach(x=>{ x.emissive.setRGB(0,b.limbs[i].state==='work'?0.22:0,0); }));
+    this.mats.forEach((m,i)=>m.forEach(x=>{ x.emissive.setRGB(0,b.limbs[i].state==='work'||b.limbs[i].state==='hold'?0.22:0,0); }));
     const {width,height}=this.r.domElement,wide=width/this.r.getPixelRatio(),high=height/this.r.getPixelRatio(),full=this.only==='side'; this.r.setViewport(0,0,wide,high); this.r.shadowMap.autoUpdate=true;
     if (!full){ this.r.render(this.scene,this.camera); }
     if (this.side && document.body.classList.contains('playing') || full){ this.aside(b,full?{x:0,y:0,w:wide,h:high}:this.inset(wide,high),full); }
