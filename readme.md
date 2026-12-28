@@ -30,7 +30,8 @@ A hand or foot under the trunk first moves out to its own side, while the trunk 
 
 Muscles turn joints: a hand or foot moves because the shoulder or hip, and the elbow or knee, turn.
 The knee and the elbow point to their own side, so a leg comes forward beside the body and not over it.
-The strength that bends the knee fades to zero at `tune.short`. The weight of the body can bend the knee more.
+The muscle bends the knee with full strength up to `tune.short`, and there it stops sharply, with the heel about 30 cm from the butt. Only weight can bend the knee more.
+A tendon is a cord with a fixed length between a point of the pelvis and a point of the leg: slack when short, a sharp stop when at full length.
 The front tendon of the thigh crosses hip and knee: the straighter the hip, the less the knee bends.
 The back tendon of the thigh crosses hip and knee: the straighter the knee, the less the hip bends.
 The ghost of a foot stops where the leg stops: beside the trunk, and not higher than the hips.

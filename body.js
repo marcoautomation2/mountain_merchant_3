@@ -3,10 +3,11 @@ import {Tree,links,caps,selfPairs,limbs as chains,part,size,quat,dofs} from './t
 import {Touch} from './contact.js';
 import {System} from './system.js';
 export const names=['left hand','right hand','left foot','right foot'];
-export const tune={wide:0.42,ahead:0,slow:0.9,share:0.45,open:1.05,over:0.8,across:0.3,hip:24,fold:60,push:110,sweep:3,draw:0.6,hips:150,shoulder:80,bend:100,short:2.27,front:2.01,back:1.40,cord:300,knee:-0.1,heave:120,pace:0.6,calm:0.6,damp:0.5,drag:0.05,soft:{waist:80,chest:80,upper:20,fore:5,hand:2,thigh:60,shin:60,foot:6},power:2000,hold:200,firm:900,slide:0.3,eyes:0.6,ease:0.3,apart:0.6,arm:450,leg:450,lean:350,roll:280,rub:0.8,lift:0.1,time:1.4};
+export const tune={wide:0.42,ahead:0,slow:0.9,share:0.45,open:1.05,over:0.8,across:0.3,hip:24,fold:60,push:110,sweep:3,draw:0.6,hips:150,shoulder:80,bend:100,short:2.2,cord:1000000,knee:-0.1,heave:120,pace:0.6,calm:0.6,damp:0.5,drag:0.05,soft:{waist:80,chest:80,upper:20,fore:5,hand:2,thigh:60,shin:60,foot:6},power:2000,hold:200,firm:900,slide:0.3,eyes:0.6,ease:0.3,apart:0.6,arm:450,leg:450,lean:350,roll:280,rub:0.8,lift:0.1,time:1.4};
 const light=new Set(['upper','fore','hand','shin','foot']),axes=[[1,0,0],[0,1,0],[0,0,1]],skin=0.002,rest={waist:220,chest:220,head:15,upper:20,fore:3,hand:1.5,thigh:12,shin:6,foot:4};
 const home=l=>l.hand?[l.side*tune.wide,tune.ahead]:[l.side*0.1,-0.6],fold=(l,d)=>{ const a=-links[l.mid].at[1],b=-links[l.end].at[1]; return Math.PI/2+asin(clamp((a*a+b*b-d*d)/(2*a*b),-1,1)); },bent=l=>{ const [x,y]=links[l.root].at,[u,v]=home(l); return fold(l,Math.sqrt((u-x)**2+(v-y)**2)); },pose=(l,i)=>l.name==='upper'?quat.exp(0.2,0,i===4?-tune.open:tune.open):l.name==='thigh'?quat.exp(0,0,i===10?-0.2:0.2):quat.exp(0,0,0);
 const frame=(X,Y,Z)=>{ const [a,b,c]=[X[0],Y[1],Z[2]],s=[a+b+c,a-b-c,b-a-c,c-a-b],i=s.indexOf(Math.max(...s)),w=Math.sqrt(1+s[i])*2,x=Y[2]-Z[1],y=Z[0]-X[2],z=X[1]-Y[0],p=X[1]+Y[0],q=X[2]+Z[0],r=Y[2]+Z[1]; return quat.unit([[w/4,x/w,y/w,z/w],[x/w,w/4,p/w,q/w],[y/w,p/w,w/4,r/w],[z/w,q/w,r/w,w/4]][i]); };
+const tendons=[[[size.hipSide,0.05,-0.06],[0,-size.thigh,-0.05],0.04,0,2.27],[[0.06,-0.04,0.05],[0,-size.thigh,0.04],-0.03,1.4,0]].map(([a,b,arm,hip,knee])=>[a,b,arm,dist(a,add([size.hipSide,0,0],quat.turn(quat.exp(hip,0,0),b)))+arm*knee]);
 export class Body{
   constructor(soup,p,yaw){ Object.assign(this,{soup,tree:new Tree(),touch:new Touch(),next:new Touch(),warm:new Map(),t:0}); this.sys=new System(this.tree); this.place(p,yaw); }
   place(p,yaw){
@@ -84,7 +85,7 @@ export class Body{
   }
   bend(l,q){
     const T=this.tree,o=T.joint(l.root),A=-links[l.mid].at[1],z=l.hand?0:0.05,y=-links[l.end].at[1]+(l.hand?size.palm:size.ankle),B=Math.sqrt(y*y+z*z),g=sub(q,o),r=clamp(len(g),Math.sqrt(A*A+B*B-2*A*B*cos(Math.PI-(l.hand?2.5:tune.short))),A+B-0.01),a=norm(g),c=(A*A+r*r-B*B)/(2*A*r),s=Math.sqrt(Math.max(0,1-c*c)),out=T.dir(l.base,l.hand?[l.side,0,0.4]:[l.side,0,-0.7]),pole=norm(onPlane(mad(out,l.n,Math.max(0,-dot(out,l.n))+(l.hand?0.3:0)),a)),k=l.hand?-1:1,down=add(mul(a,c),mul(pole,s)),front=add(mul(a,-s*k),mul(pole,c*k)),Y=mul(down,-1),Z=mul(front,-1),X=cross(Y,Z);
-    return {hip:quat.log(quat.mul(frame(X,Y,Z),quat.back(T.world[l.root]))),knee:Math.PI/2-asin(clamp((r*r-A*A-B*B)/(2*A*B),-1,1))+atan2(z,y)};
+    return {hip:quat.log(quat.mul(frame(X,Y,Z),quat.back(T.world[l.root]))),knee:Math.min(l.hand?2.5:tune.short,Math.PI/2-asin(clamp((r*r-A*A-B*B)/(2*A*B),-1,1))+atan2(z,y))};
   }
   muscle(want,F,h){ return this.sys.add(want,-F*h,F*h,1/(F*h))*dofs; }
   limbwork(h){
@@ -93,7 +94,7 @@ export class Body{
       const {d,axis,turn,s}=this.ask(l),v=limit(mul(d,1/0.3),tune.pace); for (const [i,w] of [[l.base,1],[part.chest-l.base,tune.share]]){ for (const n of [s,cross(l.n,s)]){ row(this.muscle(dot(v,n),w*(on?l.hand?tune.arm:tune.leg:tune.lean),h),n,T.joint(i),i,on?l.end:-1); } T.angular(sys.J,this.muscle(2*turn,tune.roll/2,h),i,...axis,1); }
       const joint=(a,k)=>{ sys.J[this.muscle(clamp((a-T.angle[l.mid])*k,-k,k),l.hand?tune.fold:tune.push,h)+links[l.mid].dof]=1; }; if (on){ joint(bent(l),3); continue; }
       const {hip,knee}=this.bend(l,this.path(l,(this.t-l.t+0.08)/l.T)),w=sub(limit(mul(hip,1/0.08),6),T.spin(l.base)),F=l.hand?tune.shoulder:tune.hips,o=links[l.root].dof,e=clamp((knee-T.angle[l.mid])/0.08,-8,8);
-      axes.forEach((n,a)=>{ sys.J[this.muscle(w[a],F,h)+o+a]=1; }); const flex=l.hand?tune.fold:tune.bend*clamp((tune.short-T.angle[l.mid])/0.9,0,1); sys.J[sys.add(e,-tune.push*h,flex*h,1/(tune.push*h))*dofs+links[l.mid].dof]=1;
+      axes.forEach((n,a)=>{ sys.J[this.muscle(w[a],F,h)+o+a]=1; }); const flex=l.hand?tune.fold:T.angle[l.mid]<tune.short?tune.bend:0; sys.J[sys.add(e,-tune.push*h,flex*h,1/(tune.push*h))*dofs+links[l.mid].dof]=1;
     }
   }
   contacts(h,fix){
@@ -106,7 +107,7 @@ export class Body{
   }
   pull(r,c,n){ const {tree:T,sys}=this,o=r*dofs; T.linear(sys.J,o,caps[c.cap].link,c.px,c.py,c.pz,...n,1); if (c.kind){ T.linear(sys.J,o,caps[c.other].link,c.px,c.py,c.pz,...n,-1); } }
   stops(h,fix){
-    const {tree:T,sys}=this; if (!fix){ for (const l of this.limbs.slice(2)){ const d=T.dir(l.root,[0,-1,0]),up45=T.dir(l.base,[0,0.7071,-0.7071]),x=cross(d,up45),s=len(x),hip=2.356-atan2(s,dot(d,up45)),knee=T.angle[l.mid]; for (const [e,a,b] of [[knee-hip-tune.front,1,-1],[hip-0.6*knee-tune.back,-0.6,1]]){ if (e<0){ continue; } const c=tune.cord*0.1,o=sys.add(-tune.cord*e/(h*tune.cord+c),-1e9,0,1/(h*(h*tune.cord+c)))*dofs; sys.J[o+links[l.mid].dof]=a; axes.forEach((n,k)=>{ sys.J[o+links[l.root].dof+k]=b*x[k]/(s||1); }); } } }
+    const {tree:T,sys}=this; if (!fix){ for (const l of this.limbs.slice(2)){ for (const [a,b,arm,most] of tendons){ const p=T.at(l.base,[l.side*a[0],a[1],a[2]]),q=T.at(l.root,b),long=dist(p,q)+arm*T.angle[l.mid]-most; if (long<0){ continue; } const c=tune.cord*0.05,o=sys.add(-tune.cord*long/(h*tune.cord+c),-1e9,0,1/(h*(h*tune.cord+c)))*dofs,n=norm(sub(q,p)); T.linear(sys.J,o,l.root,...q,...n,1); T.linear(sys.J,o,l.base,...p,...n,-1); sys.J[o+links[l.mid].dof]+=arm; } } }
     const stop=(gap,put)=>put(sys.add(Math.min(fix?3:0,-gap/h),0,1e9,fix?1e-5:0.01)*dofs),both=(i,p,gap,v,k)=>stop(gap,o=>{ T.angular(sys.J,o,i,...v,k); T.angular(sys.J,o,p,...v,-k); });
     links.forEach((l,i)=>{
       const p=l.parent; if (l.hinge){ const a=T.angle[i]-l.range[0],b=l.range[1]-T.angle[i]; if (a<0.3){ stop(a,o=>{ sys.J[o+l.dof]=1; }); } if (b<0.3){ stop(b,o=>{ sys.J[o+l.dof]=-1; }); } return; } if (!l.ball){ return; }
